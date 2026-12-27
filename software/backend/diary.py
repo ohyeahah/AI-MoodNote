@@ -5,6 +5,7 @@ import uuid
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
+import insight
 from common import (APIError, date_range, db_cursor, decrypt, encrypt, json_body, opt_text,
                     page_args, parse_date, parse_word_ids, req_text, require_consent, today_kst)
 
@@ -155,6 +156,7 @@ def create_diary():
             "trigger_event, automatic_thought, ai_suggested_word_ids, research_use) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (diary_id, user_id, mood_word_id, picked, entry_date, encrypt(content), source,
              encrypt(trigger_event), encrypt(automatic_thought), ai_ids, research))
+    insight.refresh_keywords(user_id, diary_id, entry_date, content)     # AI 기록 분석에 동의한 사람만. 실패해도 저장은 끝난 상태다
     return jsonify({"success": True, "diary_id": diary_id}), 201
 
 
@@ -177,7 +179,8 @@ def list_diaries():
                     "LIMIT %s OFFSET %s", (*params, limit, offset))
         rows = cur.fetchall()
         words = load_words(cur)
-    return jsonify({"success": True, "diaries": [shape_diary(r, words) for r in rows],
+        kws = insight.keywords_for(cur, [r["id"] for r in rows])
+    return jsonify({"success": True, "diaries": [{**shape_diary(r, words), "keywords": kws.get(r["id"], [])} for r in rows],
                     "limit": limit, "offset": offset})
 
 
@@ -190,9 +193,10 @@ def get_diary(diary_id):
         cur.execute(DIARY_SELECT + " WHERE d.id=%s AND d.user_id=%s", (diary_id, user_id))
         row = cur.fetchone()
         words = load_words(cur)
+        kws = insight.keywords_for(cur, [row["id"]]) if row else {}
     if not row:
         raise APIError("일기를 찾을 수 없습니다.", "NOT_FOUND", 404)
-    return jsonify({"success": True, "diary": shape_diary(row, words)})
+    return jsonify({"success": True, "diary": {**shape_diary(row, words), "keywords": kws.get(row["id"], [])}})
 
 
 @bp.patch("/api/diaries/<diary_id>")
@@ -217,8 +221,9 @@ def update_diary(diary_id):
 
     with db_cursor() as cur:
         require_consent(cur, user_id, "diary_storage")
-        cur.execute("SELECT 1 FROM diary_entries WHERE id=%s AND user_id=%s", (diary_id, user_id))
-        if not cur.fetchone():
+        cur.execute("SELECT entry_date FROM diary_entries WHERE id=%s AND user_id=%s", (diary_id, user_id))
+        found = cur.fetchone()
+        if not found:
             raise APIError("일기를 찾을 수 없습니다.", "NOT_FOUND", 404)
         if wants_mood:
             picked, mood_word_id = mood_fields(cur, data)
@@ -227,6 +232,8 @@ def update_diary(diary_id):
             sets.append("research_use=%s"); values.append(research_value(cur, user_id, data, creating=False))
         cur.execute(f"UPDATE diary_entries SET {', '.join(sets)} WHERE id=%s AND user_id=%s",
                     (*values, diary_id, user_id))
+    if "content" in data:                                  # 내용이 바뀌면 키워드도 다시 뽑는다
+        insight.refresh_keywords(user_id, diary_id, found["entry_date"], data["content"])
     return jsonify({"success": True})
 
 

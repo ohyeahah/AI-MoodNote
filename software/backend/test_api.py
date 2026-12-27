@@ -61,7 +61,7 @@ def test_consent_gate_and_history(client):
     h, _ = new_user(client, consents=())
     assert client.post("/api/diaries", headers=h, json={"content": "hi"}).status_code == 403
     state = client.get("/api/consents", headers=h).get_json()["consents"]
-    assert len(state) == 6 and not any(v["granted"] for v in state.values())
+    assert len(state) == 7 and not any(v["granted"] for v in state.values())
     client.put("/api/consents/diary_storage", headers=h, json={"granted": True, "version": "v1"})
     assert client.post("/api/diaries", headers=h, json={"content": "hi"}).status_code == 201
     client.put("/api/consents/diary_storage", headers=h, json={"granted": False})
@@ -531,3 +531,120 @@ def test_nickname_patch_still_works_and_empty_patch_rejected(client):
     h, _ = new_user(client)
     assert client.patch("/api/users/me", headers=h, json={"nickname": "바뀜"}).status_code == 200
     assert client.patch("/api/users/me", headers=h, json={}).status_code == 400
+
+
+# ---------- AI 기록 분석 (키워드 추출 + 여파 분석) ----------
+import json as _json
+from datetime import date as _date
+import insight
+
+
+@pytest.fixture
+def fake_llm(monkeypatch):
+    """실제 AI 대신, 일기에 '친구'가 있으면 friends, '시험'이 있으면 study 를 돌려준다. 몇 번 불렸는지도 센다."""
+    calls = []
+
+    def complete(system, user, max_tokens=400):
+        calls.append(user)
+        kws = []
+        if "친구" in user: kws.append({"category": "friends", "label": "친구와 저녁"})
+        if "시험" in user: kws.append({"category": "study", "label": "시험"})
+        kws.append({"category": "nonsense", "label": "목록에 없는 분류"})      # 걸러져야 한다
+        return _json.dumps({"keywords": kws}, ensure_ascii=False)
+    monkeypatch.setattr(insight.llm, "complete", complete)
+    return calls
+
+
+def _write(client, h, content, day=None, mood=55):
+    body = {"content": content, "mood_word_ids": [mood]}
+    if day: body["entry_date"] = day
+    r = client.post("/api/diaries", headers=h, json=body)
+    assert r.status_code == 201
+    return r.get_json()["diary_id"]
+
+
+def test_keywords_need_consent(client, fake_llm):
+    h, _ = new_user(client)
+    did = _write(client, h, "친구랑 떡볶이")
+    assert not fake_llm                                                    # 동의가 없으면 AI 를 부르지 않는다
+    assert client.get(f"/api/diaries/{did}", headers=h).get_json()["diary"]["keywords"] == []
+
+
+def test_keywords_saved_encrypted_editable_and_cleared(client, fake_llm):
+    h, _ = new_user(client, consents=("diary_storage", "ai_insight"))
+    did = _write(client, h, "시험 끝나고 친구랑 떡볶이")
+    kws = client.get(f"/api/diaries/{did}", headers=h).get_json()["diary"]["keywords"]
+    assert sorted(k["category"] for k in kws) == ["friends", "study"]     # 목록에 없는 분류는 버린다
+    assert {k["label"] for k in kws} == {"친구와 저녁", "시험"}
+    with app.app_context(), db_cursor() as cur:                             # DB 에는 암호화되어 있다
+        cur.execute("SELECT label FROM diary_keywords WHERE diary_id=%s", (did,))
+        assert all("친구" not in r["label"] for r in cur.fetchall())
+    # 내용을 고치면 다시 뽑는다
+    assert client.patch(f"/api/diaries/{did}", headers=h, json={"content": "혼자 공부함"}).status_code == 200
+    assert client.get(f"/api/diaries/{did}", headers=h).get_json()["diary"]["keywords"] == []
+    # 사용자가 지울 수 있다
+    _write(client, h, "친구 만남", day=str(today_kst() - timedelta(days=1)))
+    lst = client.get("/api/diaries", headers=h).get_json()["diaries"]
+    kid = next(k["id"] for d in lst for k in d["keywords"])
+    assert client.delete(f"/api/keywords/{kid}", headers=h).status_code == 200
+    assert client.delete(f"/api/keywords/{kid}", headers=h).status_code == 404
+    # 동의를 끄면 모두 지워지고, 내보내기에도 없다
+    _write(client, h, "친구 또 만남", day=str(today_kst() - timedelta(days=2)))
+    assert client.put("/api/consents/ai_insight", headers=h, json={"granted": False}).status_code == 200
+    assert client.get("/api/users/me/export", headers=h).get_json()["data"]["diary_keywords"] == []
+
+
+def test_backfill_old_diaries(client, fake_llm):
+    h, _ = new_user(client)
+    for i in range(3):
+        _write(client, h, f"친구 {i}", day=str(today_kst() - timedelta(days=i)))
+    assert client.post("/api/insights/backfill", headers=h).status_code == 403     # 동의 없이 안 된다
+    client.put("/api/consents/ai_insight", headers=h, json={"granted": True, "version": "v1"})
+    r = client.post("/api/insights/backfill", headers=h).get_json()
+    assert r["processed"] == 3 and r["remaining"] == 0
+    assert client.post("/api/insights/backfill", headers=h).get_json()["processed"] == 0   # 이미 뽑은 일기는 다시 안 뽑는다
+
+
+def test_insights_not_enough(client):
+    h, _ = new_user(client)
+    _write(client, h, "하루")
+    r = client.get("/api/insights", headers=h).get_json()
+    assert r["status"] == "not_enough" and r["mood_days"] == 1 and r["needed_days"] == 14
+
+
+def test_insights_find_delayed_pattern(client, fake_llm):
+    """60일 중 친구를 만난 날(6번)은 당일 기분이 높고(id 49: 기분 9), 그 뒤 1~3일은 에너지가 낮다(id 85: 에너지 2).
+    나머지 날은 보통(id 55). 분석이 '친구 만남'의 당일 기분 + 와 1~3일 뒤 에너지 − 를 찾아야 한다."""
+    h, _ = new_user(client, consents=("diary_storage", "ai_insight"))
+    end = today_kst() - timedelta(days=1)
+    friend_days = {end - timedelta(days=k) for k in (5, 15, 25, 35, 45, 55)}
+    for k in range(60):
+        d = end - timedelta(days=k)
+        if d in friend_days:
+            _write(client, h, "친구랑 놀았다", day=str(d), mood=49)
+        elif any(d - timedelta(days=j) in friend_days for j in (1, 2, 3)):
+            _write(client, h, "피곤한 하루", day=str(d), mood=85)
+        else:
+            _write(client, h, "평범한 하루", day=str(d), mood=55)
+    r = client.get(f"/api/insights?end={end}", headers=h).get_json()
+    assert r["status"] == "ok"
+    f = next(x for x in r["findings"] if x["key"] == "kw_friends")
+    assert f["count"] == 6
+    got = {(x["window"], x["measure"]): x["effect"] for x in f["results"]}
+    assert got[("당일", "pleasant")] > 1 and got[("1~3일 뒤", "energy")] < -1
+    assert "떨어지는" in f["delayed_note"]
+
+
+def test_analyze_ignores_noise():
+    """기분이 매일 같으면 어떤 요인도 결과가 없어야 한다. (차이 0)"""
+    days = {_date(2026, 1, 1) + timedelta(days=i): {"energy": 5, "pleasant": 5, "words": ["보통"]} for i in range(40)}
+    factors = [{"key": "x", "label": "x", "kind": "activity", "dates": set(list(days)[::5]), "windows": [0, 1, 2]}]
+    assert insight.analyze(days, factors, set(days))[1] == []
+
+
+def test_analyze_needs_three_occurrences():
+    days = {_date(2026, 1, 1) + timedelta(days=i): {"energy": 5, "pleasant": 5, "words": []} for i in range(40)}
+    d0 = _date(2026, 1, 10)
+    days[d0] = {"energy": 5, "pleasant": 10, "words": []}
+    factors = [{"key": "x", "label": "x", "kind": "activity", "dates": {d0, _date(2026, 1, 20)}, "windows": [0]}]
+    assert insight.analyze(days, factors, set(days))[1] == []          # 2번뿐이면 보여 주지 않는다

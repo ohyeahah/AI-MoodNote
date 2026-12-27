@@ -11,7 +11,7 @@ KST = ZoneInfo("Asia/Seoul")
 
 # 스키마의 consents.consent_type CHECK 와 같은 목록이어야 한다.
 CONSENT_TYPES = ("diary_storage", "voice_processing", "ai_counseling",
-                 "expert_export", "ai_training", "cycle_tracking")
+                 "expert_export", "ai_training", "cycle_tracking", "ai_insight")
 
 
 # 소셜 로그인으로 만든 계정은 비밀번호가 없다. password_hash 에 이 값을 넣어 두면 어떤 비밀번호와도 맞지 않는다.

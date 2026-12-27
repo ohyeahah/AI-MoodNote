@@ -29,7 +29,7 @@ from pymysql.constants import CLIENT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DB_NAME = "moodnote"
-EXPECTED_TABLES = 13  # users, user_profile, relationships, mood_words, diary_entries, ai_feedback,
+EXPECTED_TABLES = 14  # (+ diary_keywords) users, user_profile, relationships, mood_words, diary_entries, ai_feedback,
                       # daily_condition, menstrual_cycles, self_model, safety_events, consents, feedback, user_identities
 
 

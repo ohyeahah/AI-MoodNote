@@ -318,3 +318,16 @@ a.btn { text-decoration: none; }
 .cond-bars .bar { flex: 1; max-width: 16px; border-radius: 2px 2px 0 0; }
 .cond-bars .bar.empty { height: 2px; background: var(--line); }
 .date-pill { fill: var(--pill-blue); }
+
+/* 달력 옆 기록 | 분석 탭, 분석 결과 */
+.seg.tabs { min-height: 50px; }
+.finding-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.finding { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.finding-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 14px; padding: 2px 10px; border-radius: 999px; }
+.chip.up { background: #DFF3E5; color: #1E6B3A; }
+.chip.down { background: #E0ECFD; color: #234B8A; }
+.finding-note { background: var(--pill); border-radius: 10px; padding: 6px 10px; font-size: 15px; }
+.kw-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.kw-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; padding: 2px 6px 2px 10px; border-radius: 999px; background: var(--pill); }
+.kw-chip button { border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer; padding: 0 4px; }

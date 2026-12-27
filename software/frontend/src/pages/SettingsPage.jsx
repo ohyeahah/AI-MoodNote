@@ -77,6 +77,7 @@ export default function SettingsPage() {
         <h3>동의</h3>
         {toggle('diary_storage', '일기와 컨디션 기록 저장 (끄면 기록과 조회가 막혀요)')}
         {toggle('ai_counseling', 'AI 감정 추천 (추천을 누를 때 일기 내용이 외부 AI로 전송돼요)')}
+        {toggle('ai_insight', 'AI 기록 분석 (일기를 저장할 때 내용이 외부 AI로 전송되고, 그날 한 일을 키워드로 저장해요. 끄면 키워드가 모두 지워져요)')}
         {toggle('ai_training', '연구 활용 (일기마다 직접 체크한 일기만, 개인 정보를 뺀 채 연구에 쓰여요. 끄면 모든 일기가 연구에서 빠져요)')}
         {consents?.ai_training?.granted && (
           <label className="check sub-check">

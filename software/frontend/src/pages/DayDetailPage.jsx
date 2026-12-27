@@ -38,6 +38,11 @@ function DiaryCard({ diary, onChanged }) {
     } catch (e) { setError(e.message); }
   };
 
+  const removeKeyword = async (id) => {
+    try { await apiRequest(`/api/keywords/${id}`, { method: 'DELETE' }); onChanged(); }
+    catch (e) { setError(e.message); }
+  };
+
   const remove = async () => {
     if (!window.confirm('이 일기를 삭제할까요? 되돌릴 수 없어요.')) return;
     try { await apiRequest(`/api/diaries/${diary.id}`, { method: 'DELETE' }); onChanged(); }
@@ -63,6 +68,14 @@ function DiaryCard({ diary, onChanged }) {
       ) : (
         <>
           <p className="diary-text">{diary.content}</p>
+          {diary.keywords?.length > 0 && (
+            <div className="kw-chips" aria-label="AI가 뽑은 활동">
+              {diary.keywords.map((k) => (
+                <span key={k.id} className="kw-chip" title={k.category_ko}>{k.label}
+                  <button type="button" aria-label={`${k.label} 키워드 지우기`} onClick={() => removeKeyword(k.id)}>×</button></span>
+              ))}
+            </div>
+          )}
           {diary.research_use && <p className="muted small">연구에 써도 되는 일기로 표시돼 있어요.</p>}
           <div className="row">
             <button type="button" className="btn ghost" onClick={() => setEditing(true)}>수정</button>

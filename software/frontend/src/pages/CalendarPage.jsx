@@ -5,6 +5,7 @@ import { WEEKDAYS, addDays, daysInMonth, firstWeekday, formatKo, todayKST, ymd }
 import { buildMonthComment, buildWeekComment } from '../lib/comment';
 import Art from '../components/Art';
 import Ball from '../components/Ball';
+import InsightPanel from '../components/InsightPanel';
 import { ZONES, ZONE_ORDER } from '../lib/zones';
 
 // ④ 달력. 기록이 있는 날은 그날 마지막 기록의 구역 색 구슬을 보여 준다.
@@ -18,6 +19,7 @@ export default function CalendarPage() {
   const [year, setYear] = useState(thisYear);
   const [month, setMonth] = useState(Number(today.slice(5, 7)));
   const [selected, setSelected] = useState(null);
+  const [tab, setTab] = useState('record');      // 오른쪽 칸: 'record' 기록 · 'insight' 분석
   const [dayMap, setDayMap] = useState({});     // 날짜 → 그날 기록(서버 days 항목). 지난달 1일부터 이번 달 끝까지 한 번에 받는다
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -129,6 +131,11 @@ export default function CalendarPage() {
       </div>
 
       <section className="card comment" aria-live="polite">
+        <div className="seg tabs" role="tablist" aria-label="기록과 분석">
+          <button type="button" role="tab" aria-selected={tab === 'record'} className={tab === 'record' ? 'on' : ''} onClick={() => setTab('record')}>기록</button>
+          <button type="button" role="tab" aria-selected={tab === 'insight'} className={tab === 'insight' ? 'on' : ''} onClick={() => setTab('insight')}>분석</button>
+        </div>
+        {tab === 'insight' ? <InsightPanel end={(() => { const last = ymd(year, month, daysInMonth(year, month)); return last > today ? today : last; })()} /> : (<>
         <h3>{selected ? `${formatKo(selected)}의 기록` : `${month}월 코멘트`}</h3>
         {comment ? (
           <>
@@ -144,6 +151,7 @@ export default function CalendarPage() {
             <button type="button" className="link" onClick={() => setSelected(null)}>선택 풀고 {month}월 전체 보기</button>
           </>
         ) : <p className="muted small">날짜를 누르면 그날까지 최근 7일을 보고 코멘트를 달아 줘요.</p>}
+        </>)}
       </section>
       </div>
     </div>

@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify
 from flask_jwt_extended import get_jwt_identity, jwt_required
 from werkzeug.security import check_password_hash
 
+import insight
 from common import CONSENT_TYPES, NO_PASSWORD, APIError, db_cursor, decrypt, json_body, now_kst, req_text
 
 bp = Blueprint("account", __name__)
@@ -54,6 +55,8 @@ def set_consent(consent_type):
             # 연구 활용 동의를 끄면 모든 일기가 연구에서 빠진다. 다시 동의해도 자동으로 되돌리지 않고, 일기마다 새로 고르게 한다.
             cur.execute("UPDATE diary_entries SET research_use=0 WHERE user_id=%s", (user_id,))
             cur.execute("UPDATE users SET research_default=0 WHERE id=%s", (user_id,))
+        if consent_type == "ai_insight" and not granted:
+            insight.clear_keywords(cur, user_id)           # AI 기록 분석을 끄면 뽑아 둔 키워드를 모두 지운다
     return jsonify({"success": True, "consent_type": consent_type, "granted": granted})
 
 
@@ -84,16 +87,21 @@ def export_my_data():
         user_feedback = cur.fetchall()
         cur.execute("SELECT provider, provider_user_id, created_at FROM user_identities WHERE user_id=%s ORDER BY created_at", (user_id,))
         identities = cur.fetchall()
+        cur.execute("SELECT diary_id, entry_date, category, label, source, created_at FROM diary_keywords "
+                    "WHERE user_id=%s ORDER BY entry_date", (user_id,))
+        keywords = cur.fetchall()
 
     for d in diaries:
         for col in ("content", "trigger_event", "automatic_thought"):
             d[col] = decrypt(d[col])
+    for k in keywords:
+        k["label"] = decrypt(k["label"])
     if profile and profile.get("childhood_trauma"):
         profile["childhood_trauma"] = decrypt(profile["childhood_trauma"])
     return jsonify({"success": True, "exported_at": now_kst(), "data": {
         "user": user, "profile": profile, "diaries": diaries, "ai_feedback": feedback,
         "daily_conditions": conditions, "menstrual_cycles": cycles, "consents": consents,
-        "user_feedback": user_feedback, "social_logins": identities}})
+        "user_feedback": user_feedback, "social_logins": identities, "diary_keywords": keywords}})
 
 
 @bp.delete("/api/users/me")

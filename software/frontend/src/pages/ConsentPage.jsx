@@ -7,6 +7,7 @@ export default function ConsentPage() {
   const [storage, setStorage] = useState(false);
   const [ai, setAi] = useState(false);
   const [research, setResearch] = useState(false);
+  const [insight, setInsight] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -16,6 +17,7 @@ export default function ConsentPage() {
       await setConsent('diary_storage', true);
       if (ai) await setConsent('ai_counseling', true);
       if (research) await setConsent('ai_training', true);
+      if (insight) await setConsent('ai_insight', true);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -38,6 +40,13 @@ export default function ConsentPage() {
         <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} />
         <span><b>[선택] AI 감정 추천</b><br />
           <span className="muted small">추천을 누를 때만 그 일기 내용이 외부 AI 서비스로 전송돼요. 동의하지 않아도 모든 기능을 쓸 수 있어요.</span></span>
+      </label>
+
+      <label className="check card">
+        <input type="checkbox" checked={insight} onChange={(e) => setInsight(e.target.checked)} />
+        <span><b>[선택] AI 기록 분석</b><br />
+          <span className="muted small">일기를 저장할 때마다 그 일기 내용이 외부 AI 서비스로 전송되고, AI가 그날 한 일(친구 만남, 공부, 아픔 등)을 최대 3개 골라 저장해요.
+            이 키워드로 달력의 '분석'에서 경향을 보여 드려요. 끄면 저장된 키워드는 모두 지워져요. 동의하지 않아도 컨디션 기반 분석과 모든 기능을 쓸 수 있어요.</span></span>
       </label>
 
       <label className="check card">
