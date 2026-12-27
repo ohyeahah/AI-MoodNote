@@ -3,15 +3,16 @@
 import os
 from datetime import date, datetime
 from decimal import Decimal
+from pathlib import Path
 
 from cryptography.fernet import Fernet
-from flask import Flask, jsonify
+from flask import Flask, jsonify, send_from_directory
 from flask.json.provider import DefaultJSONProvider
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, NotFound
 
-import account, auth, diary, tracking
+import account, ai, auth, diary, feedback, social, tracking
 from common import APIError, db_cursor, error_response, now_kst
 from config import Config
 
@@ -52,7 +53,7 @@ def create_app():
     def _expired(header, payload):
         return error_response("TOKEN_EXPIRED", "로그인이 만료되었습니다. 다시 로그인해 주세요.", 401)
 
-    for module in (auth, diary, tracking, account):
+    for module in (auth, social, diary, tracking, account, ai, feedback):
         app.register_blueprint(module.bp)
 
     @app.get("/api/health")
@@ -65,6 +66,22 @@ def create_app():
             app.logger.exception("health check: DB 연결 실패")
             db = "disconnected"        # 자세한 오류는 화면이 아니라 서버 로그에만 남긴다
         return jsonify({"status": "ok", "db": db, "timestamp": now_kst()})
+
+    # 배포할 때는 이 서버 하나가 화면(frontend/dist)까지 같이 내보낸다. (주소가 하나라서 CORS 설정이 필요 없다)
+    # dist 폴더가 없으면(개발 중) 이 부분은 아무 일도 하지 않는다. 위치를 바꾸려면 .env 에 FRONTEND_DIST 를 적는다.
+    dist = Path(os.getenv("FRONTEND_DIST") or Path(__file__).resolve().parent.parent / "frontend" / "dist")
+    if (dist / "index.html").is_file():
+        @app.get("/", defaults={"path": ""})
+        @app.get("/<path:path>")
+        def frontend(path):
+            if path == "api" or path.startswith("api/"):
+                raise NotFound()                              # 없는 API 주소는 화면이 아니라 JSON 404 로
+            if path and (dist / path).is_file():
+                # 브라우저가 파일을 얼마나 오래 기억할지. 기본값은 "매번 서버에 물어보기"라서, 서버가 멀면(시드니) 파일 하나마다 왕복 시간이 든다.
+                # assets/ 는 내용이 바뀌면 파일 이름도 바뀌므로(해시) 1년, art/ 는 그림이라 하루 기억해도 안전하다.
+                age = 31536000 if path.startswith("assets/") else 86400 if path.startswith("art/") else None
+                return send_from_directory(dist, path, max_age=age)   # js, css, 그림, 글꼴 같은 파일
+            return send_from_directory(dist, "index.html", max_age=0)  # /calendar 처럼 화면 주소는 모두 index.html (이건 항상 최신으로)
 
     @app.errorhandler(APIError)
     def _api_error(e):
