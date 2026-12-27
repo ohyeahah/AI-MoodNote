@@ -120,7 +120,10 @@ export default function TodayPage() {
 
   return (
     <div className="page">
-      <h2>{isToday ? '오늘 기록' : '지난 날 기록'} <span className="muted small">{formatKo(date)}</span></h2>
+      <div className="page-head">
+        <h2>{isToday ? '오늘의 마음' : '지난 날의 마음'} <span className="muted small">{formatKo(date)}</span></h2>
+        <p className="muted small">지금 느끼는 마음을 편하게 적어 보세요.</p>
+      </div>
       <div className="date-pick">
         <label>
           <span className="small muted">기록할 날짜</span>
@@ -130,9 +133,11 @@ export default function TodayPage() {
       </div>
       {!loaded && <p className="muted">불러오는 중…</p>}
 
-      <MoodField moods={moods} title={isToday ? '오늘의 감정' : '이날의 감정'} onOpen={() => setModal(true)} />
+      {/* 폰: 감정·일기 → 컨디션 → 저장 순서로 쌓는다. PC: 왼쪽 컨디션, 오른쪽 감정·일기, 아래 저장 (styles.css 의 .today-grid) */}
+      <form onSubmit={save} className="today-grid">
+        <div className="col-mood stack">
+        <MoodField moods={moods} title={isToday ? '오늘의 감정' : '이날의 감정'} onOpen={() => setModal(true)} />
 
-      <form onSubmit={save} className="stack">
         <section className="card">
           <h3>일기</h3>
           <textarea rows={6} value={content} onChange={(e) => setContent(e.target.value)} maxLength={20000} placeholder={isToday ? '오늘 마음에 남은 생각을 적어 보세요.' : '그날 마음에 남았던 생각을 적어 보세요.'} />
@@ -144,7 +149,9 @@ export default function TodayPage() {
           content={content} aiConsent={aiConsent}
           onPick={addMood} onSuggested={setAiIds} onOpenModal={() => setModal(true)}
         />
+        </div>
 
+        <div className="col-cond">
         <section className="card">
           <h3>{isToday ? '오늘의 컨디션' : '이날의 컨디션'} <span className="muted small">(적은 것만 저장돼요)</span></h3>
           <div className="grid2">
@@ -158,10 +165,13 @@ export default function TodayPage() {
           <Scale label="식욕" icon="cond-appetite" low="없음" high="좋음" value={cond.appetite_score} onChange={(v) => setCond((p) => ({ ...p, appetite_score: v }))} />
           <Scale label="배변" icon="cond-bowel" low="불편" high="편안" value={cond.bowel_score} onChange={(v) => setCond((p) => ({ ...p, bowel_score: v }))} />
         </section>
+        </div>
 
+        <div className="col-save stack">
         {msg && <p className={`msg ${msg.type}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
         <button className="btn primary full" disabled={saving}>{saving ? '저장 중…' : diaryId ? '수정 저장' : '저장하기'}</button>
         {diaryId && <button type="button" className="btn ghost full" onClick={startNew}>이 날 일기 하나 더 쓰기</button>}
+        </div>
       </form>
 
       <MoodSelectorModal isOpen={modal} onClose={() => setModal(false)} selectedIds={moods.map((m) => m.id)} onToggle={toggleMood} />

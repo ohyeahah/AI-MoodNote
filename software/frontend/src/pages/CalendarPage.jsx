@@ -77,6 +77,13 @@ export default function CalendarPage() {
 
   return (
     <div className="page">
+      <div className="page-head">
+        <h2>달력</h2>
+        <p className="muted small">기록한 날짜를 확인해 보세요.</p>
+      </div>
+      {/* PC: 왼쪽 달력, 오른쪽 그날 기록 (styles.css 의 .cal-layout) */}
+      <div className="cal-layout">
+      <div className="cal-main">
       <div className="ym">
         <button type="button" className="art-btn" aria-label="이전 달" onClick={() => move(-1)}><Art name="icon-back" size={32} /></button>
         <div className="ym-pick">
@@ -119,9 +126,10 @@ export default function CalendarPage() {
           );
         })}
       </div>
+      </div>
 
       <section className="card comment" aria-live="polite">
-        <h3>코멘트</h3>
+        <h3>{selected ? `${formatKo(selected)}의 기록` : `${month}월 코멘트`}</h3>
         {comment ? (
           <>
             <p className="muted small">{comment.basis}</p>
@@ -137,6 +145,7 @@ export default function CalendarPage() {
           </>
         ) : <p className="muted small">날짜를 누르면 그날까지 최근 7일을 보고 코멘트를 달아 줘요.</p>}
       </section>
+      </div>
     </div>
   );
 }

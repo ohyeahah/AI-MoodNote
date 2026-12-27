@@ -3,12 +3,21 @@
   --primary: #D9573F; --primary-ink: #FFFFFF; --secondary: #1E2433; --danger: #B3261E;
   --ok-bg: #E3F4E9; --ok-ink: #1E6B3A; --err-bg: #FCE8E6; --err-ink: #9C2B22;
   --radius: 14px;
+  --pill: #ECE6DA; --pill-blue: #DCE8FB;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* 어두운 화면: 처음에는 기기 설정을 따르고, 위쪽 ◐ 버튼으로 고르면 그 선택(data-theme)이 우선한다 */
+:root[data-theme="dark"] {
     --bg: #14171F; --card: #1D212C; --ink: #F1ECE2; --muted: #A3A9B8; --line: #2D3342;
     --primary: #E8664E; --secondary: #F1ECE2; --danger: #FF8A80;
     --ok-bg: #1C3A27; --ok-ink: #8FE0AB; --err-bg: #43211F; --err-ink: #FFB4AB;
+    --pill: #2A3040; --pill-blue: #2B3A55;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171F; --card: #1D212C; --ink: #F1ECE2; --muted: #A3A9B8; --line: #2D3342;
+    --primary: #E8664E; --secondary: #F1ECE2; --danger: #FF8A80;
+    --ok-bg: #1C3A27; --ok-ink: #8FE0AB; --err-bg: #43211F; --err-ink: #FFB4AB;
+    --pill: #2A3040; --pill-blue: #2B3A55;
   }
 }
 * { box-sizing: border-box; }
@@ -239,3 +248,73 @@ a.btn { text-decoration: none; }
 /* 연구 활용 선택 */
 .research-toggle { padding: 4px 2px; }
 .sub-check { margin-left: 26px; }
+
+
+/* ===================================================================
+   위쪽 메뉴 · 테마 버튼 · 바닥 구슬 (폰과 PC 공통)
+   =================================================================== */
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.theme-btn { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; }
+.topnav { display: none; }
+.page-head { display: flex; flex-direction: column; gap: 2px; }
+.ball-floor { position: relative; height: 72px; margin-top: 8px; overflow: hidden; pointer-events: none; }
+.ball-floor span { position: absolute; display: block; }
+.ball-floor img { opacity: .85; }
+:root[data-theme="dark"] .zone-btn, :root[data-theme="dark"] .word-btn { color: #1E2433; }
+
+/* 오늘 · 달력 · 그래프: 폰에서는 한 줄로 쌓는다 */
+.today-grid, .cal-layout, .graph-grid { display: flex; flex-direction: column; gap: 14px; }
+.cal-main { display: flex; flex-direction: column; gap: 14px; }
+
+/* ===================================================================
+   PC (넓은 화면, 900px 이상): 위쪽 가운데 메뉴 + 두 칸 배치. 폰 화면은 위 규칙 그대로다.
+   =================================================================== */
+@media (min-width: 900px) {
+  .shell { max-width: 1240px; padding-bottom: 0; display: flex; flex-direction: column; min-height: 100vh; }
+  .topbar { padding: 18px 32px 6px; position: relative; }
+  .content { padding: 4px 32px 8px; flex: 1; }
+  .tabbar { display: none; }
+  .ball-floor { margin-top: auto; height: 84px; }
+
+  .topnav { display: block; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: 440px; height: 62px; color: var(--ink); }
+  .topnav-links { position: relative; z-index: 1; display: flex; justify-content: center; gap: 28px; padding-top: 4px; }
+  .topnav-link { padding: 2px 14px; border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 19px; }
+  .topnav-link.active { background: var(--pill); }
+  .topnav-swoosh { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 40px; }
+
+  /* 오늘: 왼쪽 컨디션, 오른쪽 감정·일기, 아래 저장 */
+  .today-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-areas: "cond mood" "save save"; gap: 16px 20px; align-items: start; }
+  .col-cond { grid-area: cond; } .col-mood { grid-area: mood; }
+  .col-save { grid-area: save; width: 100%; max-width: 460px; justify-self: center; }
+
+  /* 달력: 왼쪽 달력, 오른쪽 그날 기록 */
+  .cal-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .cal-layout .comment { position: sticky; top: 16px; }
+
+  /* 그래프: 왼쪽 감정, 오른쪽 컨디션 */
+  .graph-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+
+  /* 감정 고르기 창은 화면 가운데에 띄운다 */
+  .modal-backdrop { align-items: center; }
+  .modal { max-width: 560px; border-radius: 20px; }
+}
+
+/* ===================================================================
+   그래프 화면 (시안의 색과 선 아이콘)
+   =================================================================== */
+.week-nav { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.week-nav .week-title { font-size: 17px; min-width: 170px; }
+.legend-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.zone-count { max-width: 340px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; list-style: none; margin: 0; padding: 0; font-size: 16px; }
+.zone-count li { display: flex; align-items: center; justify-content: space-between; max-width: 140px; }
+.picked-day { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.picked-balls { display: flex; gap: 4px; }
+.cond-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cond-row { display: grid; grid-template-columns: 26px 76px 1fr 64px; align-items: center; gap: 8px; min-height: 34px; }
+.cond-row .line-icon { color: var(--ink); }
+.cond-row .cond-name { font-size: 16px; }
+.cond-row .cond-val { text-align: right; font-weight: 700; font-size: 16px; }
+.cond-bars { display: flex; align-items: flex-end; gap: 4px; height: 28px; max-width: 180px; }
+.cond-bars .bar { flex: 1; max-width: 16px; border-radius: 2px 2px 0 0; }
+.cond-bars .bar.empty { height: 2px; background: var(--line); }
+.date-pill { fill: var(--pill-blue); }
